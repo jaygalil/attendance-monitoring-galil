@@ -1,12 +1,12 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import prisma from '@/lib/prisma';
-import { getSession } from 'next-auth/react';
+import { getSessionFromRequest } from '@/lib/auth';
 
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  const session = await getSession({ req });
+  const session = await getSessionFromRequest(req);
 
   if (!session) {
     return res.status(401).json({ error: 'Not authenticated' });
@@ -31,11 +31,11 @@ export default async function handler(
     }
 
     if (startDate) {
-      where.AND.push({ clockIn: { gte: startDate } });
+      where.AND.push({ timeIn: { gte: startDate } });
     }
 
     if (endDate) {
-      where.AND.push({ clockIn: { lte: endDate } });
+      where.AND.push({ timeIn: { lte: endDate } });
     }
 
     // Get all matching records
@@ -48,9 +48,14 @@ export default async function handler(
             department: true,
           },
         },
+        location: {
+          select: {
+            name: true,
+          },
+        },
       },
       orderBy: {
-        clockIn: 'desc',
+        timeIn: 'desc',
       },
     });
 

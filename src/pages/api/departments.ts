@@ -1,12 +1,12 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import prisma from '@/lib/prisma';
-import { getSession } from 'next-auth/react';
+import { getSessionFromRequest } from '@/lib/auth';
 
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  const session = await getSession({ req });
+  const session = await getSessionFromRequest(req);
 
   if (!session) {
     return res.status(401).json({ error: 'Not authenticated' });

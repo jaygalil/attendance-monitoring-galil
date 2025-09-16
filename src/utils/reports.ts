@@ -10,9 +10,12 @@ interface AttendanceRecord {
     name: string;
     department: string;
   };
-  clockIn: string;
-  clockOut: string | null;
-  locationName: string;
+  timeIn: string;
+  timeOut: string | null;
+  location?: {
+    name: string;
+  };
+  locationName?: string;
 }
 
 interface ReportOptions {
@@ -23,7 +26,12 @@ interface ReportOptions {
 }
 
 export function generatePDFReport(records: AttendanceRecord[], options: ReportOptions): void {
-  const doc = new jsPDF();
+  if (!records || records.length === 0) {
+    throw new Error('No records found for the selected criteria');
+  }
+  
+  try {
+    const doc = new jsPDF();
   
   // Add title and metadata
   doc.setFontSize(16);
@@ -51,44 +59,53 @@ export function generatePDFReport(records: AttendanceRecord[], options: ReportOp
     body: records.map(record => [
       record.user.name,
       record.user.department,
-      formatDateTime(record.clockIn),
-      formatDateTime(record.clockOut),
-      formatDuration(record.clockIn, record.clockOut),
-      record.locationName,
+      formatDateTime(record.timeIn),
+      formatDateTime(record.timeOut),
+      formatDuration(record.timeIn, record.timeOut),
+      record.locationName || record.location?.name || 'Unknown Location',
     ]),
     styles: { fontSize: 8 },
     headStyles: { fillColor: [63, 70, 229] },
   });
 
-  // Add summary
-  const totalHours = records.reduce((total, record) => {
-    if (!record.clockIn || !record.clockOut) return total;
-    const duration = new Date(record.clockOut).getTime() - new Date(record.clockIn).getTime();
-    return total + duration;
-  }, 0);
+    // Add summary
+    const totalHours = records.reduce((total, record) => {
+      if (!record.timeIn || !record.timeOut) return total;
+      const duration = new Date(record.timeOut).getTime() - new Date(record.timeIn).getTime();
+      return total + duration;
+    }, 0);
 
   const totalHoursFormatted = (totalHours / (1000 * 60 * 60)).toFixed(2);
   
   doc.text(`Total Hours: ${totalHoursFormatted}`, 14, (doc as any).lastAutoTable.finalY + 10);
 
-  // Save the PDF
-  const fileName = `attendance_report_${format(new Date(), 'yyyy-MM-dd_HHmm')}.pdf`;
-  doc.save(fileName);
+    // Save the PDF
+    const fileName = `attendance_report_${format(new Date(), 'yyyy-MM-dd_HHmm')}.pdf`;
+    doc.save(fileName);
+  } catch (error) {
+    console.error('Error generating PDF report:', error);
+    throw new Error('Failed to generate PDF report: ' + (error instanceof Error ? error.message : 'Unknown error'));
+  }
 }
 
 export function generateExcelReport(records: AttendanceRecord[], options: ReportOptions): void {
-  // Create workbook and worksheet
-  const wb = utils.book_new();
+  if (!records || records.length === 0) {
+    throw new Error('No records found for the selected criteria');
+  }
   
-  // Prepare data for Excel
-  const data = records.map(record => ({
-    'Employee Name': record.user.name,
-    'Department': record.user.department,
-    'Clock In': formatDateTime(record.clockIn),
-    'Clock Out': formatDateTime(record.clockOut),
-    'Duration': formatDuration(record.clockIn, record.clockOut),
-    'Location': record.locationName,
-  }));
+  try {
+    // Create workbook and worksheet
+    const wb = utils.book_new();
+  
+    // Prepare data for Excel
+    const data = records.map(record => ({
+      'Employee Name': record.user.name,
+      'Department': record.user.department,
+      'Clock In': formatDateTime(record.timeIn),
+      'Clock Out': formatDateTime(record.timeOut),
+      'Duration': formatDuration(record.timeIn, record.timeOut),
+      'Location': record.locationName || record.location?.name || 'Unknown Location',
+    }));
 
   // Create worksheet
   const ws = utils.json_to_sheet(data);
@@ -120,7 +137,11 @@ export function generateExcelReport(records: AttendanceRecord[], options: Report
   // Add worksheet to workbook
   utils.book_append_sheet(wb, ws, 'Attendance Report');
 
-  // Save the file
-  const fileName = `attendance_report_${format(new Date(), 'yyyy-MM-dd_HHmm')}.xlsx`;
-  writeFile(wb, fileName);
+    // Save the file
+    const fileName = `attendance_report_${format(new Date(), 'yyyy-MM-dd_HHmm')}.xlsx`;
+    writeFile(wb, fileName);
+  } catch (error) {
+    console.error('Error generating Excel report:', error);
+    throw new Error('Failed to generate Excel report: ' + (error instanceof Error ? error.message : 'Unknown error'));
+  }
 }

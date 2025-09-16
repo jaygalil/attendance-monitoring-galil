@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { MapPinIcon as LocationMarkerIcon, ExclamationTriangleIcon as ExclamationIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
 import { getCurrentPosition, isWithinGeofence, formatDistance, Location } from '@/utils/location';
-import axios from 'axios';
+import apiClient from '@/lib/axios';
 
 export default function ClockInOut() {
   const [loading, setLoading] = useState(false);
@@ -11,6 +11,7 @@ export default function ClockInOut() {
     isAllowed: boolean;
     distance?: string;
     locationName?: string;
+    locationId?: string;
   } | null>(null);
   const [lastClockIn, setLastClockIn] = useState<Date | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -32,9 +33,9 @@ export default function ClockInOut() {
 
   const fetchLastClockIn = async () => {
     try {
-      const response = await axios.get('/api/attendance/last');
-      if (response.data?.clockIn) {
-        setLastClockIn(new Date(response.data.clockIn));
+      const response = await apiClient.get('/api/attendance/clock');
+      if (response.data?.timeIn) {
+        setLastClockIn(new Date(response.data.timeIn));
       }
     } catch (error) {
       console.error('Error fetching last clock in:', error);
@@ -50,7 +51,7 @@ export default function ClockInOut() {
       const position = await getCurrentPosition();
       
       // Fetch allowed locations from API
-      const response = await axios.get('/api/locations/allowed');
+      const response = await apiClient.get('/api/locations/allowed');
       const allowedLocations: Location[] = response.data;
 
       // Check if current location is within any geofence
@@ -69,6 +70,7 @@ export default function ClockInOut() {
           isAllowed: result.isAllowed,
           distance,
           locationName: result.nearestLocation.name,
+          locationId: result.nearestLocation.id,
         });
       } else {
         setLocationStatus({
@@ -96,15 +98,15 @@ export default function ClockInOut() {
 
       const position = await getCurrentPosition();
       
-      const response = await axios.post('/api/attendance/clock', {
+      const response = await apiClient.post('/api/attendance/clock', {
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
-        locationName: locationStatus.locationName,
+        locationId: locationStatus.locationId,
         type: lastClockIn ? 'out' : 'in',
       });
 
-      if (response.data.clockIn) {
-        setLastClockIn(new Date(response.data.clockIn));
+      if (response.data.timeIn) {
+        setLastClockIn(new Date(response.data.timeIn));
       } else {
         setLastClockIn(null);
       }

@@ -1,12 +1,12 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import prisma from '@/lib/prisma';
-import { getSession } from 'next-auth/react';
+import { getSessionFromRequest } from '@/lib/auth';
 
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  const session = await getSession({ req });
+  const session = await getSessionFromRequest(req);
 
   if (!session) {
     return res.status(401).json({ error: 'Not authenticated' });
@@ -17,7 +17,7 @@ export default async function handler(
     where: { email: session.user?.email || '' },
   });
 
-  if (!user || user.role !== 'ADMIN') {
+  if (!user || (user.role !== 'SUPER_ADMIN' && user.role !== 'DEPARTMENT_ADMIN')) {
     return res.status(403).json({ error: 'Not authorized' });
   }
 
@@ -33,17 +33,20 @@ export default async function handler(
 
   if (req.method === 'POST') {
     try {
-      const { name, latitude, longitude, radius } = req.body;
+      const { name, address, latitude, longitude, radius } = req.body;
 
-      if (!name || !latitude || !longitude || !radius) {
+      if (!name || !address || !latitude || !longitude || !radius) {
         return res.status(400).json({ error: 'Missing required fields' });
       }
 
       const location = await prisma.location.create({
         data: {
           name,
-          latitude,
-          longitude,
+          address,
+          boundary: {
+            lat: latitude,
+            lng: longitude,
+          },
           radius,
         },
       });

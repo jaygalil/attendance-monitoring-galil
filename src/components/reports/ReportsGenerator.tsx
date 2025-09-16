@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { ArrowDownTrayIcon as DocumentDownloadIcon } from '@heroicons/react/24/outline';
 import { DateRange } from '@/utils/date';
 import { generatePDFReport, generateExcelReport } from '@/utils/reports';
-import axios from 'axios';
+import apiClient from '@/lib/axios';
 
 interface ReportFormData {
   reportType: string;
@@ -24,7 +24,7 @@ export default function ReportsGenerator() {
 
   const fetchDepartments = async () => {
     try {
-      const response = await axios.get('/api/departments');
+      const response = await apiClient.get('/api/departments');
       setDepartments(response.data);
     } catch (error) {
       console.error('Error fetching departments:', error);
@@ -37,24 +37,42 @@ export default function ReportsGenerator() {
       setError('');
 
       // Fetch attendance records based on filters
-      const params = new URLSearchParams({
-        ...(data.dateRange.startDate && {
-          startDate: data.dateRange.startDate.toISOString(),
-        }),
-        ...(data.dateRange.endDate && {
-          endDate: data.dateRange.endDate.toISOString(),
-        }),
-        ...(data.department && { department: data.department }),
-      });
+      const params = new URLSearchParams();
+      
+      if (data.dateRange.startDate) {
+        const startDate = typeof data.dateRange.startDate === 'string' 
+          ? new Date(data.dateRange.startDate) 
+          : data.dateRange.startDate;
+        params.append('startDate', startDate.toISOString());
+      }
+      
+      if (data.dateRange.endDate) {
+        const endDate = typeof data.dateRange.endDate === 'string'
+          ? new Date(data.dateRange.endDate)
+          : data.dateRange.endDate;
+        params.append('endDate', endDate.toISOString());
+      }
+      
+      if (data.department) {
+        params.append('department', data.department);
+      }
 
-      const response = await axios.get(`/api/attendance/export?${params}`);
+      const response = await apiClient.get(`/api/attendance/export?${params}`);
       const records = response.data;
 
       // Generate report based on type
       const options = {
         title: data.title || 'Attendance Report',
-        startDate: data.dateRange.startDate,
-        endDate: data.dateRange.endDate,
+        startDate: data.dateRange.startDate 
+          ? (typeof data.dateRange.startDate === 'string' 
+             ? new Date(data.dateRange.startDate) 
+             : data.dateRange.startDate)
+          : undefined,
+        endDate: data.dateRange.endDate
+          ? (typeof data.dateRange.endDate === 'string'
+             ? new Date(data.dateRange.endDate)
+             : data.dateRange.endDate)
+          : undefined,
         department: data.department,
       };
 

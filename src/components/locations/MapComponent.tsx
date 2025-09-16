@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { Location } from '@/utils/location';
 
-// Fix Leaflet marker icons
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: '/images/marker-icon-2x.png',
-  iconUrl: '/images/marker-icon.png',
-  shadowUrl: '/images/marker-shadow.png',
-});
+// Dynamic import to ensure Leaflet only loads on client
+let L: any;
+if (typeof window !== 'undefined') {
+  L = require('leaflet');
+  require('leaflet/dist/leaflet.css');
+}
+
 
 interface MapComponentProps {
   locations: Location[];
@@ -26,13 +24,35 @@ export default function MapComponent({
   onLocationDelete,
   readOnly = false,
 }: MapComponentProps) {
-  const mapRef = useRef<L.Map | null>(null);
-  const markersRef = useRef<{ [key: string]: L.Circle }>({});
+  const mapRef = useRef<any>(null);
+  const markersRef = useRef<{ [key: string]: any }>({});
   const [selectedLocation, setSelectedLocation] = useState<Location | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
+  
+  // Ensure component only renders on client
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+  
+  if (!isMounted) {
+    return <div className="h-[600px] rounded-lg shadow-md bg-gray-100 animate-pulse flex items-center justify-center"><p className="text-gray-500">Loading map...</p></div>;
+  }
   
   useEffect(() => {
+    if (!L || !isMounted) return;
+    
     // Initialize map
     if (!mapRef.current) {
+      // Fix Leaflet marker icons for client-side rendering
+      if (L.Icon && L.Icon.Default) {
+        delete (L.Icon.Default.prototype as any)._getIconUrl;
+        L.Icon.Default.mergeOptions({
+          iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
+          iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
+          shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+        });
+      }
+      
       mapRef.current = L.map('map').setView([0, 0], 2);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap contributors'
@@ -51,11 +71,11 @@ export default function MapComponent({
         mapRef.current = null;
       }
     };
-  }, [readOnly]);
+  }, [readOnly, isMounted]);
 
   // Update markers when locations change
   useEffect(() => {
-    if (!mapRef.current) return;
+    if (!L || !mapRef.current || !isMounted) return;
 
     // Clear existing markers
     Object.values(markersRef.current).forEach(marker => marker.remove());
@@ -96,9 +116,9 @@ export default function MapComponent({
       const bounds = L.featureGroup(Object.values(markersRef.current)).getBounds();
       mapRef.current.fitBounds(bounds, { padding: [50, 50] });
     }
-  }, [locations, readOnly]);
+  }, [locations, readOnly, isMounted]);
 
-  const handleMapClick = (e: L.LeafletMouseEvent) => {
+  const handleMapClick = (e: any) => {
     if (readOnly || !onLocationAdd) return;
 
     const newLocation: Location = {

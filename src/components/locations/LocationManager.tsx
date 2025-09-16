@@ -2,9 +2,15 @@ import { useState, useEffect } from 'react';
 import { Dialog } from '@headlessui/react';
 import { MapPinIcon as LocationMarkerIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { useForm } from 'react-hook-form';
-import MapComponent from './MapComponent';
+import dynamic from 'next/dynamic';
 import { Location } from '@/utils/location';
-import axios from 'axios';
+import apiClient from '@/lib/axios';
+
+// Dynamically import MapComponent with no SSR
+const MapComponent = dynamic(() => import('./MapComponent'), {
+  ssr: false,
+  loading: () => <div className="h-[600px] rounded-lg shadow-md bg-gray-100 animate-pulse flex items-center justify-center"><p className="text-gray-500">Loading map...</p></div>
+});
 
 interface LocationFormData {
   name: string;
@@ -29,7 +35,7 @@ export default function LocationManager() {
   const fetchLocations = async () => {
     try {
       setLoading(true);
-      const response = await axios.get('/api/locations');
+      const response = await apiClient.get('/api/locations');
       setLocations(response.data);
     } catch (error) {
       setError('Failed to fetch locations');
@@ -62,7 +68,7 @@ export default function LocationManager() {
     }
 
     try {
-      await axios.delete(`/api/locations/${location.id}`);
+      await apiClient.delete(`/api/locations/${location.id}`);
       setLocations(locations.filter(l => l.id !== location.id));
     } catch (error) {
       setError('Failed to delete location');
@@ -76,13 +82,13 @@ export default function LocationManager() {
 
       if (selectedLocation) {
         // Update existing location
-        const response = await axios.put(`/api/locations/${selectedLocation.id}`, data);
+        const response = await apiClient.put(`/api/locations/${selectedLocation.id}`, data);
         setLocations(locations.map(l => 
           l.id === selectedLocation.id ? response.data : l
         ));
       } else {
         // Create new location
-        const response = await axios.post('/api/locations', data);
+        const response = await apiClient.post('/api/locations', data);
         setLocations([...locations, response.data]);
       }
 
