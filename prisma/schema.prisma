@@ -1,0 +1,130 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// User Management
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String
+  name          String
+  position      String
+  department    String
+  role          UserRole
+  status        UserStatus
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  attendance    AttendanceRecord[]
+  devices       Device[]
+
+  @@index([email])
+  @@index([department])
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  DEPARTMENT_ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// Location Management
+model Location {
+  id            String    @id @default(uuid())
+  name          String
+  address       String
+  boundary      Json      // Polygon coordinates
+  radius        Float     // Meters
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  attendance    AttendanceRecord[]
+}
+
+// Attendance Records
+model AttendanceRecord {
+  id            String    @id @default(uuid())
+  userId        String
+  locationId    String
+  timeIn        DateTime
+  timeOut       DateTime?
+  coordinates   Json      // { lat: number, lng: number }
+  type          RecordType
+  status        RecordStatus
+  verifiedBy    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id])
+  location      Location  @relation(fields: [locationId], references: [id])
+
+  @@index([userId])
+  @@index([locationId])
+  @@index([timeIn])
+}
+
+enum RecordType {
+  REGULAR
+  OVERTIME
+  LEAVE
+}
+
+enum RecordStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Device Management
+model Device {
+  id            String    @id @default(uuid())
+  userId        String
+  deviceId      String    @unique
+  deviceType    String
+  lastSeen      DateTime
+  isAuthorized  Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Reports
+model Report {
+  id            String    @id @default(uuid())
+  type          ReportType
+  parameters    Json
+  generatedBy   String
+  format        ReportFormat
+  status        ReportStatus
+  url           String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+enum ReportType {
+  CSC_FORM_48
+  ATTENDANCE_SUMMARY
+  DEPARTMENT_SUMMARY
+}
+
+enum ReportFormat {
+  PDF
+  EXCEL
+}
+
+enum ReportStatus {
+  GENERATING
+  COMPLETED
+  FAILED
+}
